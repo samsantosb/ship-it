@@ -13,7 +13,7 @@ Executes one card through the full cycle. Thin orchestrator: the card supplies t
 
 ## Automode contract
 
-Invoking `/do-task` authorizes the complete flow: pickup → implement → validate → PR → labels → `/watch-pr` → notification. **No "may I proceed?" — ever.** The escalation points listed at the bottom are the only stops, and each follows the park protocol (autonomy.md): persist, notify with the exact question + resume command, exit cleanly. A parked run is a successful run.
+Invoking `/do-task` authorizes the complete flow: pickup → implement → validate → PR → labels → `/watch-pr` → notification. **No "may I proceed?" — ever.** The escalation points below and shared safety rules apply, and each follows the park protocol (autonomy.md): persist, notify with the exact question + resume command, exit cleanly. A parked run is a successful run.
 
 ## Step 0 — Resolve and parse
 
@@ -22,10 +22,9 @@ Invoking `/do-task` authorizes the complete flow: pickup → implement → valid
 
 ## Step 1 — Pickup (the lock)
 
-1. Read the card. It must be `todo`/`ready-for-agent`, not parked, with every `blocked_by` target `done`/closed — any open blocker → **park** (this is the #1 fleet collision).
-2. Re-verify state **immediately before** transitioning (card-format § Concurrency). Mode B mechanics spelled out: read the assignee field right before setting it — already claimed by anyone → stop, another agent owns it; only an empty assignee may be taken.
-3. Transition `todo → in-progress` per the lifecycle table.
-4. **Resume case**: card already `in-progress` with **our** branch existing (branch name = card id) → resume from the branch's state, never restart or duplicate. **How to reconstruct progress**: run the card's Test criteria — the test results *are* the checkpoint (green = that slice is done; red/missing = resume there). Dirty working tree → inspect the in-flight diff and finish or commit it first; never stash away or discard work. `in-progress` by someone else (different assignee/branch) → stop and say so — not our card.
+1. Read the card and check park markers first. Follow autonomy.md for an explicit human resume. A competing or unverifiable claim → stop without changing the card.
+2. **Resume before fresh pickup**. For our verified `in-progress` card, inspect the checkpoint, worktree, branch and any existing PR. Preserve unrelated changes. Recheck blockers, run Test criteria to recover progress and continue at the first incomplete step. Reconcile an existing PR instead of opening another. For `in-review` use the existing PR. Never restart a completed card.
+3. **Fresh pickup** requires `todo` / `ready-for-agent`. Follow card-format § Concurrency for the selected mode. Under coordination, verify all blockers are done/closed and the card is still eligible. Open or unknown blocker → park. Transition to `in-progress` and verify before implementation. Release coordination before starting long work.
 
 ## Step 2 — Understand
 
@@ -39,7 +38,7 @@ Invoking `/do-task` authorizes the complete flow: pickup → implement → valid
 - Branch + commits per `pr-flow` (branch = card id; small named commits; secret check every commit).
 - **Test-first**: write the `Test criteria` as real failing tests, then implement until green. **Never weaken a criterion to make it pass** — a criterion that proves wrong goes back through escalation, not through a quiet edit.
 - Respect every Attention point; instrument exactly what the Observability section specifies, in the resolved stack.
-- Track the running diff size — `git diff <base>...HEAD --stat`, filtered by the counting rule (production lines only), checked before each commit. About to exceed the PR budget → stop coding, **park** with proposed split points (the card goes back to create-tasks territory; don't ship half).
+- Estimate pending edits while working. Apply pr-flow § Diff budget to staged work before every commit. If the next change would exceed the limit, park with proposed split points.
 
 ## Step 4 — Validate
 
@@ -49,13 +48,13 @@ Invoking `/do-task` authorizes the complete flow: pickup → implement → valid
 ## Step 5 — Review + PR
 
 - **Self-review always runs when configured** (it gates completion, not the PR): two-axis review — standards vs guidelines, spec vs Test criteria — and fix findings before anything ships.
-- **Remote exists** → then per `pr-flow`: commit/push/PR/labels as one transaction; card → `in-review` (label swap / MCP state / frontmatter per mode).
-- **No remote** → pr-flow's scope line governs: no push, no PR, no labels — skip straight to Step 6 after the self-review.
+- **Verified remote + authorized PR tooling** → then per `pr-flow`: commit/push/PR/labels with read-back after each remote write; card → `in-review` (label swap / MCP state / frontmatter per mode).
+- **Remote configured but unavailable** → preserve local progress and park. **No remote** → pr-flow's scope line governs: commit locally if git exists, no push, no PR, no PR labels — skip straight to Step 6 after the self-review.
 
 ## Step 6 — Chain
 
-- Remote + `watch: on` → hand off to `/watch-pr <PR>` — it owns the review cycle, notifications and the closing protocol from here.
-- Remote + `watch: off` / `human-only` → notify "PR ready" through the Notifier and end.
+- Remote + external bot + `watch: on` → hand off to `/watch-pr <PR>` — it owns the review cycle, notifications and the closing protocol from here.
+- Remote + `watch: off` / `human-only` / self-review → notify "PR ready" through the Notifier and end.
 - Git without remote → local commits are the deliverable; after validation, `in-progress → done` directly (gated on Step 4).
 - No git → edited files listed in the handoff, card `done` after validation-or-explicit-none.
 
@@ -63,7 +62,7 @@ Invoking `/do-task` authorizes the complete flow: pickup → implement → valid
 
 `Status: <in-review|done|parked> · card <id> → <state> · PR <url|none> · branch <name>` + resolution trace. Then the 30-second retro: did this run teach a durable project rule (a recurring review theme, a pattern the guidelines miss, a stale config value)? → fold the write-back offer into this handoff (workflow-context § Write-back). Then stop — `watch-pr` owns everything after the PR.
 
-## Escalation points — the ONLY stops, all of them park
+## Escalation points — park per autonomy.md, including shared safety stops
 
 1. Open or parked blockers at pickup.
 2. Card unexecutable as written (contradicts guidelines, no verifiable criteria).

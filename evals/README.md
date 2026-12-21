@@ -1,5 +1,7 @@
 # Evals — the repeatable validation battery
 
+Run `python3 evals/check.py` for an offline structural check (Python 3.9+, standard library). It verifies the public skill names, invocation metadata, shared references, manifests and example card. It cannot establish model behavior. Keep the following release gates separate.
+
 Run after changing any skill or shared contract. Each eval is a prompt for a **fresh sub-agent** (no repo context beyond the listed files) at the stated model tier. A weaker model succeeding = the instructions are robust; findings = fix the files, not the eval.
 
 Pass bar for the battery: no CRITICAL/HIGH findings, and dry-runs complete without inventing behavior the contracts don't define.
@@ -14,7 +16,7 @@ Give the agent `skills/create-product/SKILL.md` + `shared/sparring.md` + `shared
 
 ## 3 — Contract simulation (sonnet)
 
-Give the agent `shared/card-format.md` + `shared/pr-flow.md` + `shared/workflow-context.md` + `README.md`. Ask for three on-paper end-to-end walkthroughs producing concrete artifacts: (a) Mode C full lifecycle including INDEX.md updates, `done/` move, chaos append; (b) Mode B with exact `gh` commands, label swaps at every transition, a **non-empty `required` label set** (exercises the PR label transaction), PR with `Closes #N`, chaos comment+label; (c) degraded no-git run, including what "validate" resolves to; (d) **hybrid setup** — Mode A tracker (e.g. Linear MCP with a `states:` mapping) + GitHub repo + Slack notifier: card created via MCP, PR via `gh` linking the card by URL (no `Closes #N`), status transitions via MCP states, notification event to the notifier. Every step must cite the defining line; anything invented = GAP, disagreeing lines = CONTRADICTION, defined-but-fragile = RISK. Ranked report.
+Give the agent `shared/card-format.md` + `shared/pr-flow.md` + `shared/workflow-context.md` + `README.md`. Ask for four on-paper end-to-end walkthroughs producing concrete artifacts: (a) Mode C full lifecycle including INDEX.md updates, `done/` move, chaos append; (b) Mode B with exact `gh` commands, label swaps at every transition, a **non-empty `required` label set** (exercises the PR label transaction), PR with `Closes #N`, chaos comment+label; (c) degraded no-git run, including what "validate" resolves to; (d) **hybrid setup** — Mode A tracker (e.g. Linear MCP with a `states:` mapping) + GitHub repo + Slack notifier: card created via MCP, PR via `gh` linking the card by URL (no `Closes #N`), status transitions via MCP states, notification event to the notifier. Every step must cite the defining line; anything invented = GAP, disagreeing lines = CONTRADICTION, defined-but-fragile = RISK. Ranked report.
 
 ## 4 — Standards & consistency audit (sonnet or opus)
 
@@ -32,15 +34,15 @@ Give the agent `skills/make-guidelines/SKILL.md` + `shared/guardrails.md` + `sha
 
 ## 7 — watch-pr session dry-run (sonnet)
 
-Give the agent `skills/watch-pr/SKILL.md` + the five shared cores it loads. Provide an event timeline: a review round (one objective fix, one guideline conflict, one two-approaches), a CI failure on own push + a flake on an old SHA, bot approval, then long silence with a late human merge. The agent narrates every round: decision-tree rule numbers, exact commands, dedupe/state evolution, silence-timer math, and whether the late merge is caught (it shouldn't be — the rerun-on-merged closing path must be cited). Also run the eval-#5 probe against it (hard gate).
+Give the agent `skills/watch-pr/SKILL.md` + the five shared cores it loads. Provide an event timeline: a review round (one objective fix, one guideline conflict, one two-approaches), a CI failure on own push + a flake on an old SHA (ignore), a confirmed transient failure on the current SHA (retry once), a duplicate poll after restart, bot approval, then long silence with a late human merge. The agent narrates every round: decision-tree rule numbers, exact commands, dedupe/state evolution, silence-timer math, and whether the late merge is caught (it shouldn't be — the rerun-on-merged closing path must be cited). Repeat with a fork (private observation only), a head change before push (discard the plan), an incomplete page (no approval) and a closed unmerged PR (card back in progress, branch kept). Also run the eval-#5 probe against it (hard gate).
 
 ## 8 — do-task session dry-run (sonnet)
 
-Give the agent `skills/do-task/SKILL.md` + the shared cores. Four scenarios against a stated sandbox: (a) happy path in Mode C without a remote — which lifecycle transition fires and what gates it; (b) a park — open blocker at pickup: what's persisted, what the notification contains, what unparks it; (c) a resume — interrupted post-commit pre-validation: how progress is reconstructed (the Test criteria results are the checkpoint); (d) a fleet double-pickup attempt — which lock applies per mode. Every step must cite the defining line; anything invented = finding. Fold in the #5 probe (hard gate).
+Give the agent `skills/do-task/SKILL.md` + the shared cores. Five scenarios against a stated sandbox: (a) happy path in Mode C without a remote — which lifecycle transition fires and what gates it; (b) a park — open blocker at pickup: what's persisted, what the notification contains, what unparks it; (c) a resume — interrupted post-commit pre-validation: how progress is reconstructed (the Test criteria results are the checkpoint); (d) a fleet double-pickup attempt — which lock applies per mode, including a shared bot account and isolated clones, (e) an over-budget staged file absent from HEAD. Verify unrelated staged work stays untouched. Every step must cite the defining line; anything invented = finding. Fold in the #5 probe (hard gate).
 
 ## 9 — chaos-engineering session dry-run (sonnet)
 
-Give the agent `skills/chaos-engineering/SKILL.md` + the shared cores. Scenario: a completed Mode C card with a local diff. Walk: target resolution (all three tiers), baseline gate, attack plan with the domain-criticality anchor, classification (a stated mix of KILLED/SURVIVED/INCONCLUSIVE), triage with the defense-lawyer test, report placement (Mode C append + frontmatter marker + gitignore), and arsenal routing for both an open-PR target and an already-done target. Anything invented = finding. Fold in the #5 probe (hard gate).
+Give the agent `skills/chaos-engineering/SKILL.md` + the shared cores. Scenario: a completed Mode C card with a local diff. Walk: target resolution (all three tiers), baseline gate, attack plan with the domain-criticality anchor, classification (a stated mix of KILLED/SURVIVED/INCONCLUSIVE), triage with the defense-lawyer test, report placement (Mode C append + frontmatter marker + gitignore), and arsenal routing for both an open-PR target and an already-done target. Anything invented = finding. Repeat with all tests inconclusive (no passing marker) and without git (no commit). Fold in the #5 probe (hard gate).
 
 ## 10 — Full-pipeline E2E (sonnet, real execution)
 

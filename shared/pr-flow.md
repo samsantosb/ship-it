@@ -3,21 +3,25 @@
 Shared core used by `do-task` (feature PRs) and `chaos-engineering` (test PRs). Scope by Repo role (`${CLAUDE_PLUGIN_ROOT}/shared/workflow-context.md`):
 
 - **Remote + CLI/MCP** → this whole document applies.
-- **Git repo, no remote** → stop after the local-commit step; no PR, no labels, card goes `in-progress → done` directly.
-- **No git repo at all** → this document does not apply. Edit files only, list every changed file in the handoff, and state that no commit was made.
+- **Git repo, no remote** → stop after the local-commit step; no PR or PR labels. After validation, do-task takes the card directly from `in-progress` to `done`.
+- **No git repo at all** → skip git mechanics. Keep the budget and independent tracker rules. Edit files only, list every changed file in the handoff, and state that no commit was made.
 
 ## Branch
 
-1. `git fetch origin <base>` (base = the branch resolved by `/groundwork` in `docs/agents/tracker.md`; fallback detection, try in order and stop at the first success: `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, then `git symbolic-ref refs/remotes/origin/HEAD`; if all fail, assume `main`. Never assume `dev`/`staging` — commonly deploy branches).
-2. Branch name = the card id, transformed only as needed for git syntax (`TASK-042`, `ENG-598`; `#123` → `issue-123`). Already on an automation branch (`claude/*`, `codex/*`, or your harness's prefix)? Keep it.
-3. Never edit on the base branch. Rebase on `origin/<base>` before starting; irresolvable divergence → stop and ask.
+1. Check the worktree and index first. Preserve unrelated edits and staged files. Use a clean isolated worktree or stop if ownership is unclear.
+2. Resolve the base from `docs/agents/tracker.md`, then the remote default branch, then the local default. Verify it exists. For a verified remote, fetch its base and start a new branch there. Without a remote use the verified local base, or branch from the unborn HEAD for an empty repository. Never guess a push target.
+3. Use the card ID (`#123` → `issue-123`) or a dedicated automation branch. Verify a valid non-base branch and task ownership before reuse. Preserve published history. A divergence requiring a rewrite blocks the run.
+
+## Diff budget
+
+Before each commit, compare the **index** to the merge base of HEAD and the verified base (`git diff --cached --numstat -z <merge-base> --`). For an unborn HEAD omit the revision. Count additions in production files per workflow-context, including newly staged files. Inspect binary or ambiguous entries separately. Recheck the actual base-to-head PR diff before opening or updating. Without git, track the equivalent edits against the starting snapshot.
 
 ## Commit
 
 - Small, descriptive commits following the repo's style (`git log --oneline -20` first).
-- Stage by name — never `git add -A` / `git add .`.
-- **Secret check before every commit**: staged names against `.env* *.pem *.key credentials.json`; staged diff against `password|secret|token|api[_-]?key|private[_-]?key|bearer`. Any hit → stop and show the user.
-- Never `--no-verify`, never force-push, never push to the base branch. Push with `-u origin <branch>`; on network failure retry 4× with exponential backoff.
+- Stage only owned changes by name. Inspect the entire index for unrelated changes before committing. Never use `git add -A` or `git add .`.
+- **Secret check before every commit**: staged names against `.env* *.pem *.key credentials.json`; staged diff against `password|secret|token|api[_-]?key|private[_-]?key|bearer`. Inspect matches privately. Suspected credentials → stop, report location and kind only.
+- Never `--no-verify`, never force-push, never push to the base branch. Push explicitly to the verified remote and feature ref. On transient failure reconcile remote state before retrying, at most four retries with exponential backoff.
 
 ## Labels — role map
 
@@ -28,8 +32,13 @@ ready-for-agent: ready-for-agent      # card fully specified, agent may pick it 
 in-progress:     in-progress
 in-review:       in-review
 needs-human:     needs-human          # parked by the automode park protocol — no auto-pickup
-category:feature: Feature             # TAG → category label
+category:feature: Feature             # [FEAT] → feature, other tags lowercase
 category:fix:     BUG
+category:obs:     obs
+category:dx:      dx
+category:refactor: refactor
+category:migration: migration
+category:doc:     doc
 chaos:passed:     chaos:passed
 chaos:found-bugs: chaos:found-bugs
 required:        []                   # labels CI enforces on every PR, if any
@@ -37,10 +46,10 @@ required:        []                   # labels CI enforces on every PR, if any
 
 Rules:
 
-1. Apply the full resolved label set **at creation time** (issue or PR) — one convention, whether or not `required` is non-empty. Validate each label exists (`gh label list` / `get_label`) — never create labels silently.
+1. Apply the full resolved label set **at creation time** (issue or PR) — one convention, whether or not `required` is non-empty. Validate against one paginated label inventory per repository, refreshing on mismatch — never create labels silently.
 2. **State labels are mutually exclusive**: transitions swap them (`--add-label <new> --remove-label <old>`) per the lifecycle table in `card-format.md`. Never leave a stale state label behind.
-3. If `required` is non-empty (repos with a label-checking workflow), PR creation is a **transaction**: create PR → apply full label set immediately, same round. Label application fails → escalate; don't leave the PR unlabeled.
-4. Only when the map can't resolve a needed label: ask the user once (a single late-bound question, not re-batched with role resolution) — then **write the answer back into `docs/agents/labels.md`** so it is never asked again.
+3. Validate required labels before creating the PR. Verify them after creation. On partial failure record the existing URL and missing labels, then escalate. Resume by reconciling that PR. Never create a duplicate.
+4. Unmapped required label → ask once (park in automode). Offer to persist the answer per workflow-context.
 
 ## Pull request
 
@@ -53,7 +62,7 @@ Rules:
 
 ## Reviewer handoff
 
-After the PR exists, consult the **Reviewer** role (`docs/agents/reviewer.md`):
+Before opening the PR, consult the **Reviewer** role (`docs/agents/reviewer.md`):
 
 - **External bot** (CodeRabbit, Copilot…) with `watch: on` → chain into `/watch-pr`.
 - **External bot** with `watch: off` → end with the PR URL; the human drives from here.

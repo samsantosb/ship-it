@@ -22,7 +22,7 @@ Run the capability detection from `${CLAUDE_PLUGIN_ROOT}/shared/workflow-context
 - **Reviewer**: `.coderabbit.yaml` present, or `gh pr list --search "reviewed-by:coderabbitai" --state all --limit 5` returning results (swap the login to probe other known bots). Treat a failed command and an empty result the same — both mean "no bot detected" (`gh` subcommands are inconsistent here: some exit 1, some exit 0 with empty output). Detected bot → `watch: on` by default; otherwise self-review, no watch.
 - **Notifier**: notifier MCPs by capability signature; otherwise chat.
 - **Validation**: `package.json` scripts — root and per workspace (monorepo signals: `workspaces` field, `pnpm-workspace.yaml`, `turbo.json`; workspaces declared but empty → record root commands and note it). `Makefile`; commands declared in `CLAUDE.md`/`AGENTS.md`. **PR size budget**: grep guideline files (`CLAUDE.md`, `GUIDELINES.md`, `CONTRIBUTING.md`) for a declared max-PR-size rule; **not found → this is always asked in step 2** (recommended option: "500 changed production lines") — never silently omitted.
-- **Labels**: `gh label list` (or tracker equivalent); scan `.github/workflows/*.yml` for jobs that fail on missing labels — those labels become the `required` set in `labels.md`.
+- **Labels**: for applicable remotes, retrieve all pages of labels once. Scan both `.yml` and `.yaml` under `.github/workflows/` for jobs that fail on missing labels — those labels become the `required` set in `labels.md`.
 - **Observability**: dependencies and config files (`newrelic`, `datadog`, `@sentry/*`, `prom-client`, OpenTelemetry SDKs, `winston`/`pino`); dashboards-as-code in `infra/`; guideline files. Not detected → leave for lazy resolution (create-tasks asks the first time a card needs it).
 - **Guardrails (Layer 2)**: guideline files (`CLAUDE.md`, `AGENTS.md`, `GUIDELINES.md`, `CONTRIBUTING.md`) for stated conventions; generated-code markers ("do not edit" headers, codegen output dirs) → propose `protected` entries.
 - **Language**: the language the user has been writing in this session — becomes the recommended answer for the conversation-language question in step 2; **never silently assumed into config**.
@@ -34,9 +34,9 @@ If `docs/agents/` already exists, load it and treat this run as a review — a t
 Present one summary of detected values. If every open choice resolved by detection or pre-existing config, **skip the ask entirely**. Otherwise, a **single** `AskUserQuestion` (up to 4 questions) covering only the genuinely open choices, detected option first marked "(Recommended)". Typical open choices:
 
 - Tracker when several are viable (e.g. Linear MCP connected *and* GitHub remote): which platform owns the cards?
-- GitHub/GitLab with no tracker MCP: GitHub Issues (recommended) or local Markdown?
+- With no tracker MCP, use the workflow-context default. Ask only if competing signals exist (for example, active local cards alongside GitHub Issues).
 - Notifier target when a notifier exists (which channel / DM?).
-- **PR size budget when no guideline declares one** — free numeric choice: offer "500 changed production lines (Recommended)" as the anchor and accept whatever number the team wants (no allowed range — the value is the team's call). Always asked when not detected.
+- **PR size budget when no guideline declares one** — positive whole number: offer "500 changed production lines (Recommended)" as the anchor and accept whatever number the team wants (no upper bound). Always asked when not detected.
 - **Conversation language — always asked when not already configured**: which language should the pipeline use to talk to you? Recommended option = the language the user is writing in. Skill files are English; the conversation doesn't have to be — the answer goes to `docs/agents/language.md` so every skill in every future session opens in the right language.
 
 ### 3 — Write config
@@ -116,7 +116,7 @@ This is what makes the config load in every future session — the write-back lo
 
 ### 5 — Handoff
 
-Report: each role → resolved value → source (config — pre-existing / detected / asked / default), files written, and the pipeline order (`/create-product` → `/create-tasks` → `/do-task` → `/chaos-engineering`). If the notifier resolved to `chat`, add the fleet warning: unattended/automode runs that park will notify nobody — configure a real notifier before running fleets (autonomy.md). If the user wanted a platform whose MCP isn't connected, give the registration instructions for their environment and remind them a session restart is required — config already written survives the restart.
+Report: each role → resolved value → source (config — pre-existing / detected / asked / default), files written, and the pipeline order (`/create-product` → `/create-tasks` → `/do-task` → `/chaos-engineering`). If the notifier resolved to `chat`, add the fleet warning: unattended/automode runs that park will notify nobody — configure a real notifier before running fleets (autonomy.md). If the user wanted a platform whose MCP isn't connected, give the registration instructions for their environment and suggest a restart if capability refresh fails — config already written survives the restart.
 
 ## Guardrails (this skill, on top of shared/guardrails.md)
 

@@ -15,7 +15,7 @@ Philosophy: **an attack that SURVIVED is also a result.** The goal isn't to find
 
 ## Step 0 — Resolve the target
 
-Attack the first that exists (card-format § Chaos target): a PR diff → a local diff vs the base branch → the files named in a card's Implementation plan (working tree — the fallback both for no-git repos *and* when tier 2 yields an empty diff because the change already landed on base). Base branch = `base_branch` in `docs/agents/tracker.md`; the remote-dependent detection fallbacks fail without a remote — assume `main` and say so. Argument may be a PR (`#N`/URL), a card (`TASK-007`/path/id), or empty (use the current branch's diff vs base). There is always a target; "no PR" never blocks a run.
+Attack the first that exists (card-format § Chaos target): a PR diff → a local diff vs the base branch → the files named in a card's Implementation plan (working tree — the fallback both for no-git repos *and* when tier 2 yields an empty diff because the change already landed on base). Base branch = `base_branch` in `docs/agents/tracker.md`; the remote-dependent detection fallbacks fail without a remote — assume `main` and say so. Argument may be a PR (`#N`/URL), a card (`TASK-007`/path/id), or empty (use the current branch's diff vs base). If no target resolves, park for a specific diff or card. Verify the checked-out revision matches the selected change before testing.
 
 Resolve roles for reading the target and placing the report (workflow-context). Read the card if one is linked — its acceptance criteria are promises, and every promise is attackable by negation.
 
@@ -58,18 +58,18 @@ Before sealing each finding, apply the **defense-lawyer test**: is there a readi
 
 ## Step 6 — Report and arsenal destination
 
-**Report** (always, per card-format § Chaos report placement): the full report is a local file `chaos-reports/<target>-<date>.md` (gitignored — add the entry if missing; skip when no git). The summary (~10 lines) goes to the card/PR per the resolved mode (comment in Mode A/B, appended `## Chaos Report` section in Mode C), with the AI-disclosure line; state marker `chaos: passed` (zero unfixed KILLED) or `chaos: found-bugs`.
+**Report** (always, per card-format § Chaos report placement): the full report is a local file `chaos-reports/<target>-<date>.md` (gitignored — add the entry if missing; skip when no git). The summary (~10 lines) goes to the card/PR per the resolved mode (comment in Mode A/B, appended `## Chaos Report` section in Mode C), with the AI-disclosure line; use the verdict rule in card-format § Chaos. Never mark an entirely inconclusive run as passed.
 
 **Arsenal destination** — only the curated arsenal ships:
 
-"Open PR" = a PR that hasn't merged yet (attack pre-merge). "Merged" = the change is in the base branch's history — including a Mode C card that `do-task` took straight to `done` with no PR (there was never a PR, but the code has landed → treat as merged).
+"Open PR" requires the platform state OPEN. A closed, unmerged PR needs an explicit new target before shipping tests. "Merged" = the change is in the base branch's history — including a Mode C card that `do-task` took straight to `done` with no PR (there was never a PR, but the code has landed → treat as merged).
 
 1. 🛡️ SURVIVED covering a real gap (no existing test did) → **promote** as permanent regression (ships wherever the arsenal ships for this target).
 2. 💀 KILLED on an **open PR** (pre-merge) → the test ships **unskipped** and blocks the merge on purpose — the bug found before merge should block merge; the test is the fix's acceptance test.
 3. 💀 KILLED on **already-landed code** (merged, or Mode C card already `done`) → commit with `it.skip` + `// CHAOS:` marker (can't break the base branch) and open a `[FIX]` follow-up card (never reopen the landed card — card-format § Chaos on merged cards).
 4. 🛡️ redundant (already covered) or ❓ inconclusive → **discard**. The arsenal isn't accumulation.
 
-**Where to commit**: invoker owns the PR → one commit `test(chaos): <summary>` on the PR branch (never per-push spam). Invoker ≠ owner → propose the tests via PR comment, don't push to someone else's branch. **No PR (including no-remote Mode C)** → one local `test(chaos): <summary>` commit carrying everything that ships — the skipped KILLED tests *and* the promoted SURVIVED regressions ride the same commit — plus the `[FIX]` follow-up cards for each KILLED finding.
+**Where to commit** (apply pr-flow checks first, including branch ownership, staged scope and secret check): invoker owns the PR → one commit `test(chaos): <summary>` on the PR branch (never per-push spam). Invoker ≠ owner → propose the tests via PR comment, don't push to someone else's branch. **No git** → list changed files and local follow-ups, no branch or commit. **Git with no PR (including no-remote Mode C)** → one local `test(chaos): <summary>` commit carrying everything that ships — the skipped KILLED tests *and* the promoted SURVIVED regressions ride the same commit — plus the `[FIX]` follow-up cards for each KILLED finding. Preview any batch of tracker writes and park for confirmation before creating it.
 
 ## Step 7 — Handoff
 

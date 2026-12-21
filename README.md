@@ -52,11 +52,11 @@ Breaks a product scope — a product doc, a tracker item, or a whole milestone �
 
 ### ⚙️ `/do-task` — execute a card end to end
 
-The workhorse. Picks up a card (with concurrency-safe locking — fleet-ready), implements **test-first** (the card's test criteria become real failing tests; weakening a criterion to make it pass is forbidden), validates (lint/typecheck/tests), tracks the diff against the PR size budget, opens the PR with the right labels, and chains into `/watch-pr`. Invocation authorizes the full flow — **zero "may I proceed?" questions**. The only stops are seven explicit escalation points (open blockers, unexecutable card, over-budget diff, protected file, new dependency, unfixable validation, suspected secret), and each one *parks*: persists state, notifies with the exact question and a resume command, and exits clean. A parked run is a successful run.
+The workhorse. Checks ownership and blockers, implements test-first, validates the staged diff against the PR budget and opens a PR when configured. A bot with watch enabled hands off to `/watch-pr`. Blocked runs save a sanitized checkpoint and exit. Concurrent workers need a shared claim mechanism and separate worktrees. GitHub assignees alone do not serialize pickup.
 
 ### 👀 `/watch-pr` — babysit the review cycle
 
-Monitors a PR until merge or block. Every review comment gets evaluated against the card's scope and the project's guidelines, fixed when reasonable (one consolidated commit per polling round), and **always answered** — no comment goes unreplied. Flaky CI gets one rerun; real failures get fixed or escalated. Notifies on approval, lock, or prolonged silence. Auto-chained by `/do-task` after opening a PR; also works standalone on any hand-opened PR, and on an already-merged PR it runs the closing protocol (card transitions, cleanup).
+Monitors reviews and CI. For owned branches with write access, it batches fixes, replies to eligible reviewers and retries verified transient failures once per check and SHA. Forks and other authors' branches are observation-only. Rerun after merge to reconcile the linked card. Local branches are preserved.
 
 ### 💥 `/chaos-engineering` — the adversary
 
@@ -141,7 +141,7 @@ claude --bare --plugin-dir /path/to/ship-it \
   --allowedTools "Bash,Read,Write,Edit,Glob,Grep"
 ```
 
-`--bare` keeps fleet runs deterministic (no inherited user hooks/MCPs).
+The example grants broad shell access. Use an isolated worker with narrowly scoped permissions. Review the target and destinations first. Markdown instructions cannot enforce a sandbox. Pin a reviewed ship-it commit for repeatable runs.
 
 ### First run (any agent)
 
@@ -161,7 +161,7 @@ examples/         one worked artifact chain (product doc → card → chaos repo
 evals/            the validation battery — rerun after changing any skill; reference, not runtime
 ```
 
-Runtime needs only `skills/` and `shared/` (plus `.claude-plugin/` when installed as a plugin). Everything else is documentation.
+Runtime needs only `skills/` and `shared/` (plus `.claude-plugin/` when installed as a plugin). Maintainers can run `python3 evals/check.py` offline. Python is optional and never needed to use a skill. See [evals](evals/README.md) for behavioral checks.
 
 ## Conventions
 
