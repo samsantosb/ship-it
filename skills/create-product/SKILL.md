@@ -46,10 +46,12 @@ Fixed template. Section headers are fixed English tokens (stable for `/create-ta
 - **Owner** in Open questions = the role or person who must decide this before implementation (e.g. "tech lead — stack choice", not "TBD").
 - Never fabricate an answer the user didn't give — unresolved topics go to **Open questions**, visibly.
 
+In the template, omit explanatory text after heading dashes. If an open decision prevents testing or splitting, name the blocker in the handoff and defer task creation until it is resolved.
+
 ### 4 — Publish
 
 - Write the document to `docs/product/<slug>.md` in the project directory (works with or without git; create the folders if missing). One product doc per feature/product — no `PRODUCT.md` at root; that name is only honored as a legacy input by `/create-tasks`.
-- **Tracker MCP / GitHub Issues mode**: additionally offer to publish a product item linking the doc, so the scope is visible where the team tracks work.
+- **Tracker MCP / GitHub Issues mode**: additionally offer to publish a product item linking the doc, so the scope is visible where the team tracks work. Defer publication until the document URL is verified and accessible to that audience. Never push a local file implicitly.
 - Never overwrite an existing product doc silently — show what would change and confirm.
 - Fold everything the user must approve — overwrite (if any), tracker publish, and any pending config write-back — into **one** final confirmation, not a chain of prompts.
 

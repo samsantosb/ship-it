@@ -8,7 +8,7 @@ Empirically validated for AI execution. Title + five fixed sections, in order.
 
 **Section 1 — `## What this card solves`** (for the dev who opens it): 2–4 short paragraphs — the problem slice, how the solution works at a high level, why this approach (rejected alternative), what changes for user/dev/product. PM-readable in 30s; jargon only with an inline definition. If this section can't be written without hand-waving, the scope is ill-defined — run a sparring round (`${CLAUDE_PLUGIN_ROOT}/shared/sparring.md`) instead of shipping the card.
 
-**Section 2 — `## Test criteria`** (describe/it — the verifiable contract): one `it` per acceptance criterion of the parent scope + 1–2 edge cases. Arrange/Act/Assert as one-line bullets — the executor implements them. Concrete values (`expect(alert.state).toBe("firing")`), never "works correctly". Syntax matches the card's stack (Jest/Vitest, pytest, Go table tests…). The card is done when these pass.
+**Section 2 — `## Test criteria`** (describe/it — the verifiable contract): one `it` per acceptance criterion of the parent scope + 1–2 edge cases. Arrange/Act/Assert as one-line bullets — the executor implements them. Concrete values (`expect(alert.state).toBe("firing")`), never "works correctly". Syntax matches the card's stack (Jest/Vitest, pytest, Go table tests…). Passing these satisfies acceptance criteria. Status follows the lifecycle below.
 
 **Section 3 — `## Implementation plan`** (how the agent should solve it): entry points, files touched, decisions already made, patterns to follow (referencing real code), validation commands, PR size estimate vs budget, out-of-scope list, dependencies.
 
@@ -30,20 +30,22 @@ States: `todo → in-progress → in-review → done`. Transition owners:
 | Transition | Owner | When |
 |---|---|---|
 | (created) → `todo` | create-tasks | at creation |
-| `todo` → `in-progress` | do-task | at pickup, **before** implementing — and only after verifying every `blocked_by` target is `done`/closed; any open blocker → stop (park in automode — `autonomy.md`) |
+| `todo` → `in-progress` | do-task | at pickup, **before** implementing — and only after verifying every `blocked_by` target is `done`/closed as completed; any open blocker → stop (park in automode — `autonomy.md`) |
 | `in-progress` → `in-review` | pr-flow step of do-task | at PR-open. **`in-review` exists only when a PR exists** — with no remote (or no git), `in-progress` transitions directly to `done` **(still gated on validation-or-explicit-none)** |
-| `in-review` → `done` | merge (Mode B auto via `Closes #N`) or do-task on confirmation | at merge |
+| `in-review` → `done` | watch-pr or do-task on verified merge | at merge |
 | `in-review` → `in-progress` | do-task / watch-pr | PR closed without merge |
 
 **No card reaches `done` without the validation gate** (`workflow-context.md` § Validation): run the resolved commands, or state in the handoff that none are configured — silent skips are forbidden.
 
 **Chaos on merged cards**: a chaos finding on a card already `done` never reopens it — open a `[FIX]` follow-up card referencing the finding.
 
-**Concurrency** (see autonomy.md). Re-read state, blockers and ownership under the claim before pickup. Never infer ownership from a matching branch name or a shared bot login.
+**Concurrency** (see autonomy.md). Re-read state, blockers and ownership under the claim before pickup. Before releasing pickup coordination, persist a unique non-secret claim ID and delivery ref in the shared dispatcher or tracker (optional `claim:` field in Mode C). Preserve it across interruption. Verify it against the private worker checkpoint and exclusive dispatcher lease on resume. Without proof the previous worker stopped, require manual reconciliation and explicit transfer before resuming. Release the claim only on verified completion, including local finalization below. Never infer ownership from a matching branch name or a shared bot login.
 
 - **Modes A/B**: prefer an atomic conditional claim. Otherwise serialize pickup through a single dispatcher or external lock. GitHub assignees alone cannot guarantee exclusivity. Check for an existing owner before assignment and verify the expected sole claimant and state afterward. On conflict stop without overwriting the winner.
 - **Mode C**: serialize tracker writes (including ID allocation, status, moves and INDEX) in the shared tasks directory. Ensure `tasks/.locks/` exists. Acquire by exclusive directory creation of `tasks/.locks/tracker` without `-p` on a filesystem supporting atomic creation. Under the lock read current frontmatter including `done/`, check unique IDs, write changes and regenerate INDEX. Release only your own lock, even on failure. Never steal a lock based on age. Unknown owner or interrupted update → reconcile manually before continuing. Independent clones need a single tracker writer.
 - **Parked cards** (label `needs-human` / frontmatter `parked:` — autonomy.md) are never auto-picked; a human answer unparks and clears the marker. In INDEX.md, a parked card shows the suffix `(parked)` after its status — stuck cards must be visible in the derived view, not only in frontmatter.
+
+**Local git finalization (Mode C)**: after implementation checks, acquire the tracker lock. Before changing status, record a durable pending-delivery checkpoint outside git in the shared coordinator (single worker: private scratch), including claim, previous tip, expected files and intended branch. Keep the exclusive claim through finalization. Prepare the done move and INDEX, check the staged metadata-only diff and commit on the delivery branch. Verify the resulting tip and tracker before clearing the pending record and releasing ownership. A pending record overrides visible `done` for blockers and pickup. On interruption or failed verification keep the record, block dependent work and reconcile the actual commit and files under coordination. Resume only missing finalization steps after ownership verification. Never replay implementation or discard unrelated changes.
 
 ## Storage modes
 
@@ -63,7 +65,7 @@ Via `gh` CLI (no MCP required):
 - Beyond the TAG-derived category label, cards may carry free-form domain labels (`frontend`, `api`, …); only the TAG category is validated against the role map.
 - **Parent link**: native sub-issues when the installed `gh` supports them — probe once with `gh issue create --help | grep -q -- --parent` (never retry a create on an ambiguous error); otherwise first body line after the disclosure `Parent: #<n>` **and** a task-list entry `- [ ] #<n>` appended to the parent (the one allowed parent mutation; parent content is never rewritten). If `create-product` published the product doc as a tracker item, **that item is the cards' parent**; otherwise the parent reference is the doc path.
 - **Blockers**: a parseable body line `Blocked by: #<n>[, #<m>]` (or `Blocked by: none`) — always present, always this exact prefix, so do-task can check it programmatically. Create cards in dependency order (blockers first) so the numbers are real.
-- `done` = issue closed (auto via `Closes #N` in the PR body).
+- **Completion**: after the validation and merge gates (local-only work skips merge), verify the issue in its own repository. For auto-close see pr-flow § Closing rule. If still open, close as completed only with verified linkage and authority, otherwise park. Remove all mapped workflow state labels, including `in-review`, without touching unrelated labels. Read back the completed state and labels. Never treat a canceled or duplicate closure as completion. Without an active watcher, invoke `/watch-pr` after merge to reconcile.
 
 ### Mode C — Local Markdown (final fallback)
 
@@ -103,11 +105,11 @@ created: 2026-07-02
 - No platform parent in this mode, so nothing is inherited: `priority: 3` (normal) unless the product doc or the user states urgency; `labels` are free-form domain tags (the TAG category is the only convention).
 - `do-task` updates `status` + the INDEX line at each transition; `done` also moves the file to `tasks/done/` (filename unchanged).
 - The card path is the "card URL" — `/do-task tasks/TASK-001-slug.md`. For bare `TASK-001`, use INDEX as a hint and match the exact frontmatter ID across `tasks/` and `tasks/done/`. Stop on duplicates. Repair a stale INDEX under the tracker lock.
-- `tasks/` is committed when git exists (it is the team's tracker). Only chaos reports are gitignored (below).
+- `tasks/` is committed when git exists. For local-only work commit the final card and INDEX on the delivery branch and continue from that tip per pr-flow. Verify the latest tracker is present before each allocation. Use a single writer across independent worktrees. Only chaos reports are gitignored (below).
 
 ## Product context input (create-product output / create-tasks input)
 
-Default discovery order for the product document: explicit path argument → `docs/product/*.md` → `PRODUCT.md` (legacy) → tracker product items → none found: offer to run `/create-product` right there (the pipeline self-heals instead of aborting). Write the resolved location back to `docs/agents/tracker.md`.
+Default discovery order for the product document: explicit path argument → `docs/product/*.md` → `PRODUCT.md` (legacy) → tracker product items → none found: offer to run `/create-product` right there (the pipeline self-heals instead of aborting). Offer to save the resolved location to `docs/agents/tracker.md`.
 
 ## Chaos target and report placement
 
@@ -124,5 +126,7 @@ Summary (~10 lines) goes to the card — **Modes A/B: as a comment, never a body
 | Tracker MCP | comment on the card (respect the platform's consent guardrails) | — |
 | GitHub Issues | `gh issue comment` (+ comment on the PR if one exists) | label `chaos:passed` / `chaos:found-bugs` |
 | Local Markdown | appended `## Chaos Report` section | frontmatter `chaos:` field |
+
+On verdict change, replace the previous chaos label or field and verify exactly one current marker. For incomplete runs remove stale pass markers, preserve unresolved findings and record historical results in the summary.
 
 **Disclosure**: applies to comments *and* appended sections alike — rule owned by `${CLAUDE_PLUGIN_ROOT}/shared/guardrails.md`.

@@ -1,6 +1,6 @@
 # 🚢 ship-it
 
-**An idea-to-merged-PR delivery pipeline for any coding agent** — Claude Code, Kiro, opencode, Codex, Gemini CLI, Cursor, aider and beyond. Seven skills that take raw ideas through product docs, technical cards, implementation, PR review and adversarial testing. Platform-agnostic, role-agnostic, harness-agnostic.
+**An idea-to-merged-PR delivery pipeline for any coding agent** — Claude Code, Kiro, opencode, Codex, Gemini CLI, Cursor, aider and beyond. Eight skills that take raw ideas through product docs, technical cards, implementation, PR review and adversarial testing and post-deploy monitoring. Platform-agnostic, role-agnostic, harness-agnostic.
 
 > An idea and a terminal are enough. You don't need a PM, a tracker, or a team to ship like one.
 
@@ -25,14 +25,14 @@ One canonical copy per machine — never vendored per repository. The skills are
  idea → product      product doc →      card →         PR/diff →
  document            technical cards    code + PR      adversarial tests
                                           │
-                                      /watch-pr   (auto-chained after the PR · also standalone)
+                                      /watch-pr   (when configured · also standalone)
 ```
 
 Every stage is also a valid entry point: already have a product doc? Start at `/create-tasks`. Already have a card? Start at `/do-task`. Just opened a PR by hand? `/watch-pr`.
 
 **First run on a new project**: `/groundwork`, then `/create-product <your idea>`.
 
-## The seven skills
+## The eight skills
 
 ### 🏗️ `/groundwork` — set up once, never ask again
 
@@ -61,6 +61,12 @@ Monitors reviews and CI. For owned branches with write access, it batches fixes,
 ### 💥 `/chaos-engineering` — the adversary
 
 Where `/do-task` builds, this tries to break. Maps the attack surface of a just-implemented change and writes adversarial tests from a vector catalog: boundaries, nulls and absence, broken money, hostile dependencies (500/429/timeout/truncated JSON), concurrency and idempotency, hostile payloads, impossible state, contract violations. Runs them locally — **never against staging, prod or partner APIs** — and classifies every attack: 💀 KILLED · 🛡️ SURVIVED · ❓ INCONCLUSIVE. *An attack that survived is also a result.* Useful tests are promoted to permanent regressions; kills on an open PR ship unskipped and block the merge on purpose; kills on landed code become `[FIX]` follow-up cards. Hard 3-round cap — infinite chaos is procrastination with extra steps.
+
+### 📈 `/watch-health` — monitor a service or release
+
+Run `/watch-health payments prod release=v42 duration=30m interval=5m` after a verified deployment, or `/watch-health payments prod export=metrics.json` for a private offline snapshot. The agent compares errors, latency, traffic, saturation and configured SLO burn windows. It reports OK, BREACH or UNKNOWN with supporting numbers and gaps. A timed watch needs a persistent session or authorized scheduler. The skill never changes production or starts automatically on merge.
+
+Use the project's existing read-only telemetry integration (for example New Relic, CloudWatch or Prometheus) or an aggregate export. No vendor SDK is bundled. Optional settings and an example are in [the playbook](skills/watch-health/SKILL.md).
 
 ## Shared cores (`shared/`)
 
@@ -97,7 +103,7 @@ Defaults when nothing is configured:
 
 | Role | Default chain |
 |---|---|
-| Tracker | tracker MCP connected → use it · else GitHub remote + `gh` → **GitHub Issues** · else → local Markdown cards in `tasks/` |
+| Tracker | tracker MCP connected → use it · else GitHub remote + `gh` with Issues access → **GitHub Issues** · else → local Markdown cards in `tasks/` |
 | Repo | remote + CLI/MCP → **full PR flow** · git repo only → local commits, no PR · no git → edit files only |
 | Reviewer | external bot detected → wait for it (`watch-pr`) · else → agent self-review before PR |
 | Notifier | the chat itself (final summary message) |
@@ -145,7 +151,7 @@ The example grants broad shell access. Use an isolated worker with narrowly scop
 
 ### First run (any agent)
 
-Run `/groundwork` inside each project before first use (optional — skills fall back to detection + defaults). Run `/groundwork` and `/make-guidelines` attended, once — the automode skills (`do-task`, `watch-pr`, `chaos-engineering`) then run unattended: they never hang on questions, they park (`shared/autonomy.md`).
+Run `/groundwork` inside each project before first use (optional — skills fall back to detection + defaults). Run `/groundwork` and `/make-guidelines` attended, once — the automode skills (`do-task`, `watch-pr`, `chaos-engineering`, `watch-health`) then run unattended: they never hang on questions, they park (`shared/autonomy.md`).
 
 ## Why it's harness-agnostic
 
@@ -155,7 +161,7 @@ Nothing in the pipeline requires a specific model or harness: skills are plain-m
 
 ```
 .claude-plugin/   plugin + marketplace manifests — used by harnesses with native plugin support; optional everywhere else
-skills/           the 7 skills — each folder is one slash command
+skills/           the 8 skills — each folder is one slash command
 shared/           the contracts skills load at runtime (${CLAUDE_PLUGIN_ROOT}/shared/…)
 examples/         one worked artifact chain (product doc → card → chaos report) — reference, not runtime
 evals/            the validation battery — rerun after changing any skill; reference, not runtime

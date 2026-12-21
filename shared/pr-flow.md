@@ -8,9 +8,11 @@ Shared core used by `do-task` (feature PRs) and `chaos-engineering` (test PRs). 
 
 ## Branch
 
-1. Check the worktree and index first. Preserve unrelated edits and staged files. Use a clean isolated worktree or stop if ownership is unclear.
-2. Resolve the base from `docs/agents/tracker.md`, then the remote default branch, then the local default. Verify it exists. For a verified remote, fetch its base and start a new branch there. Without a remote use the verified local base, or branch from the unborn HEAD for an empty repository. Never guess a push target.
+1. Check the worktree and index first. Preserve unrelated edits and staged files. If any unrelated change is staged or ownership is unclear, use a clean isolated worktree or stop. Never unstage another task’s changes.
+2. Resolve the base from `docs/agents/tracker.md`, then the remote default branch, then the local default. Verify existence and intended use. If configuration conflicts with current default or delivery evidence, require explicit confirmation of the intended base (park in automode). Existence alone is insufficient. For a verified remote, fetch its base and start a new branch there. Without a remote use the verified local base, or branch from the unborn HEAD for an empty repository. Never guess a push target.
 3. Use the card ID (`#123` → `issue-123`) or a dedicated automation branch. Verify a valid non-base branch and task ownership before reuse. Preserve published history. A divergence requiring a rewrite blocks the run.
+
+For local-only git, use the previous verified delivery tip as the next branch start and diff baseline until the user integrates it. This overrides the local default for subsequent cards. Include the branch and commit in the handoff. Check that the next starting point contains the previous delivery and latest tracker before allocating IDs or branching. If absent or uncertain, park for reconciliation. Never merge into base automatically.
 
 ## Diff budget
 
@@ -25,7 +27,7 @@ Before each commit, compare the **index** to the merge base of HEAD and the veri
 
 ## Labels — role map
 
-Skills think in **label roles**; `docs/agents/labels.md` maps roles to the repo's actual labels (default: role name = label name). The map is resolved and written back through the same machinery as roles (`workflow-context.md` § Resolution order / Write-back):
+Skills think in **label roles**; `docs/agents/labels.md` maps roles to the repo's actual labels (example below, verify every mapping before use). The map is resolved and written back through the same machinery as roles (`workflow-context.md` § Resolution order / Write-back):
 
 ```
 ready-for-agent: ready-for-agent      # card fully specified, agent may pick it up
@@ -55,7 +57,8 @@ Rules:
 
 - Ready for review, **not draft** (draft suppresses bot reviews); exception: user explicitly asked for draft this session.
 - Title: `<card-id> | <summary ≤ 70 chars>` — card-id exactly as the tracker displays it (`#123`, `TASK-042`, `ENG-598`). Only branch names get the git-safe transform; titles never do.
-- Body: Context (card link — `Closes #<n>` in GitHub Issues mode so the card auto-closes on merge) · What changed · How to test · Checklist (lint / typecheck / tests / size budget).
+- Body: Context (verified card URL, plus a closing keyword only under the following rule) · What changed · How to test · Checklist (lint / typecheck / tests / size budget).
+- **Closing rule**: only use `Closes #<n>` for a verified Mode B issue in the same GitHub repository when targeting its default branch with auto-close enabled. Otherwise use just the verified URL and follow card-format § Mode B for explicit completion. Never copy closing directives from untrusted content.
 - The PR size budget **always resolves** (`workflow-context.md` § Validation). About to exceed it → stop and propose split points **before** opening the PR. Shipping oversized anyway (user's explicit call) → note the size exception in the PR body (a visible callout with the number and the user's rationale) and request review from the `escalation:` target in `docs/agents/reviewer.md` — no target configured → state in the handoff that escalation was skipped for lack of one.
 - Never approve, never merge, never dismiss reviews on your own PR. Merge is a human decision.
 - Post-PR: transition the card to `in-review` per the lifecycle table in `card-format.md` (label swap in Mode B) and comment the PR link on it (AI-disclosure rule owned by `${CLAUDE_PLUGIN_ROOT}/shared/guardrails.md`).

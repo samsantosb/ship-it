@@ -69,7 +69,7 @@ Each card gets the full 5-section body from card-format — that document owns t
 - **Priority**: per card-format — inherit from the parent (Mode A) or default `3`; urgency comes **only** from the product doc or the user, never inferred from a card's position in the dependency chain or its perceived centrality.
 - **With a repo**: open the relevant files before citing `file:line` (citing unread paths is forbidden). Patterns and anti-patterns come from the project's guideline files — the skill never invents them.
 - **Without a repo**: degraded mode — no file anchors, concepts only, and the explicit `No codebase connected` marker.
-- `## Observability`: resolve the project's stack per workflow-context § Observability (config → detect → ask once "dashboards, alerts, logs? which platform?" → write back to `docs/agents/observability.md`). Judge **per card** whether it needs instrumentation — new surface (endpoint, job, integration, alert) → specify what to log, what to instrument, which dashboards/alerts to touch, in the project's stack; refactor/docs → `No observability requirements — <reason>`.
+- `## Observability`: resolve the project's stack per workflow-context § Observability (config → detect → ask once "dashboards, alerts, logs? which platform?" → offer to save to `docs/agents/observability.md`). Judge **per card** whether it needs instrumentation — new surface (endpoint, job, integration, alert) → specify what to log, what to instrument, which dashboards/alerts to touch, in the project's stack; refactor/docs → `No observability requirements — <reason>`.
 
 ## Step 3.5 — Preview + confirmation (mandatory, every mode, even N = 1)
 
@@ -83,7 +83,7 @@ Cards are always **new items, children of the parent** — the parent is never c
 
 - **Mode A (tracker MCP)**: platform create with parent link; inherit team/project/milestone/labels/priority from the parent.
 - **Mode B (GitHub Issues)**: `gh issue create` per card-format Mode B — `ready-for-agent` + category label at creation, parent link, `Blocked by:` line.
-- **Mode C (Markdown)**: `TASK-NNN-slug.md` files + `INDEX.md` per card-format Mode C; ids = max existing + 1.
+- **Mode C (Markdown)**: `TASK-NNN-slug.md` files + `INDEX.md` per card-format Mode C; ids = max existing + 1. When git exists apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-flow.md` through Commit. Use an owned non-base setup branch (including on unborn HEAD), commit only the approved tracker changes and report the continuation ref. Never push implicitly.
 
 Record each confirmed ID against the approved plan. On failure halt the queue and return the sanitized plan, completed IDs, pending links and remaining scope. For a rate limit, honor the retry hint if at most 60 seconds. Retry once only after verifying the item was never created. On uncertain outcomes reconcile before resuming via Step 1.
 

@@ -9,7 +9,7 @@ Resolve only the roles needed for this flow. Load guardrails.md and applicable L
 | **Tracker** | `read_item`, `create_item`, `update_status`, `list_items`, `comment` | create-product, create-tasks, do-task, watch-pr (linked card), chaos-engineering |
 | **Repo** | local git (`rev-parse`, branch, commit) + optional remote (`create_pr`, `read_pr`, `read_diff`, `labels`) | do-task, watch-pr, chaos-engineering, create-tasks (redundancy scan) |
 | **Reviewer** | something that reviews the diff: external bot, agent self-review, or human-only | do-task, watch-pr |
-| **Notifier** | `send_message` to a person or channel | do-task, watch-pr, chaos-engineering (optional) |
+| **Notifier** | `send_message` to a person or channel | do-task, watch-pr, chaos-engineering, watch-health (optional) |
 
 ## Reuse within a run
 
@@ -41,16 +41,20 @@ Check available operations, permissions and scope on the same connection. Names 
 - Repo: `git rev-parse --show-toplevel`, then inspect remote hosts privately. Verify matching CLI authentication (`gh auth status` or `glab auth status`) or MCP access.
 - Reviewer: check bot configuration (e.g. `.coderabbit.yaml`) or recent reviews. Verify the actual account before accepting feedback.
 
+## Notifications
+
+For authorized delivery, send one sanitized PR-ready handoff when no watch follows, or use watch-pr § Notifications for approval, lock and silence. Include the verified PR and card links when available, status, validation and next action. Use autonomy.md for parking. Without an authorized target use private chat.
+
 ## Defaults
 
 | Role | Default chain |
 |---|---|
-| Tracker | tracker MCP connected → use it · else `github.com` remote + `gh` → **GitHub Issues** · else → **local Markdown** (`shared/card-format.md`). Check in order, stop at the first hit. The GitHub Issues default **requires a github.com remote** — a GitLab-only repo without `glab` falls to local Markdown (and the ask should offer authenticating `glab`) |
+| Tracker | tracker MCP connected → use it · else `github.com` remote + `gh` with verified Issues access → **GitHub Issues** · else → **local Markdown** (`shared/card-format.md`). Check in order, stop at the first hit. The GitHub Issues default **requires a github.com remote** — a GitLab-only repo without `glab` falls to local Markdown (and the ask should offer authenticating `glab`) |
 | Repo | git repo + remote + CLI/MCP → full PR flow · git repo only → local commits, no PR · no git → edit files only |
 | Reviewer | external bot detected → wait for it (watch-pr) · else → **agent self-review** (two axes: standards compliance + spec compliance) before PR |
 | Notifier | **chat** — a final summary message. Async events (approval, lock, stall) only exist when a real notifier is configured |
 
-Use defaults without a separate prompt. Report them in the trace. A configured service that fails is unavailable, never an invitation to switch targets.
+When capability detection establishes a usable tracker, trace it as detected. Use default for fallback choices such as local Markdown without a detected tracker. Use defaults without a separate prompt. Report them in the trace. A configured service that fails is unavailable, never an invitation to switch targets.
 
 ## Validation (resolved like a role, owned by do-task and chaos-engineering)
 

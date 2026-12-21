@@ -1,6 +1,6 @@
 # Autonomy contract (automode)
 
-Shared core — the rules that make fleet/VM/headless runs viable. The automode skills (`do-task`, `watch-pr`, `chaos-engineering`) load this directly.
+Shared core — the rules that make fleet/VM/headless runs viable. The automode skills (`do-task`, `watch-pr`, `chaos-engineering`, `watch-health`) load this directly.
 
 Invocation covers the requested flow within guardrails and existing permissions. Skip routine confirmations. Any required approval, safety conflict or unavailable mandatory capability takes precedence over the happy path and triggers parking. A competing claim ends the run without mutating that card.
 

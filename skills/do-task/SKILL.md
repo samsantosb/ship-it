@@ -22,9 +22,9 @@ Invoking `/do-task` authorizes the complete flow: pickup → implement → valid
 
 ## Step 1 — Pickup (the lock)
 
-1. Read the card and check park markers first. Follow autonomy.md for an explicit human resume. A competing or unverifiable claim → stop without changing the card.
+1. Read the card and check park markers first. Check for pending local finalization per card-format before interpreting status, including visible `done`. Reconcile under the verified claim and return after finalization. Follow autonomy.md for an explicit human resume. A competing or unverifiable claim → stop without changing the card.
 2. **Resume before fresh pickup**. For our verified `in-progress` card, inspect the checkpoint, worktree, branch and any existing PR. Preserve unrelated changes. Recheck blockers, run Test criteria to recover progress and continue at the first incomplete step. Reconcile an existing PR instead of opening another. For `in-review` use the existing PR. Never restart a completed card.
-3. **Fresh pickup** requires `todo` / `ready-for-agent`. Follow card-format § Concurrency for the selected mode. Under coordination, verify all blockers are done/closed and the card is still eligible. Open or unknown blocker → park. Transition to `in-progress` and verify before implementation. Release coordination before starting long work.
+3. **Fresh pickup** requires `todo` / `ready-for-agent`. Follow card-format § Concurrency for the selected mode. Under coordination, verify all blockers are done/closed as completed and the card is still eligible. Open or unknown blocker → park. Transition to `in-progress` and verify before implementation. Release coordination before starting long work.
 
 ## Step 2 — Understand
 
@@ -47,7 +47,7 @@ Invoking `/do-task` authorizes the complete flow: pickup → implement → valid
 
 ## Step 5 — Review + PR
 
-- **Self-review always runs when configured** (it gates completion, not the PR): two-axis review — standards vs guidelines, spec vs Test criteria — and fix findings before anything ships.
+- **Self-review always runs when configured** (it gates completion, not the PR): two-axis review — standards vs guidelines, spec vs Test criteria — and fix findings before anything ships. Changes to code, tests, build or validation inputs after validation invalidate the result. For a final tracker-only commit, verify that only expected lifecycle metadata, moves and INDEX changed and that validation inputs are unaffected. Repeat Step 4 and review after substantive changes. For tracker-only finalization use the metadata checks above and card-format § Local git finalization.
 - **Verified remote + authorized PR tooling** → then per `pr-flow`: commit/push/PR/labels with read-back after each remote write; card → `in-review` (label swap / MCP state / frontmatter per mode).
 - **Remote configured but unavailable** → preserve local progress and park. **No remote** → pr-flow's scope line governs: commit locally if git exists, no push, no PR, no PR labels — skip straight to Step 6 after the self-review.
 

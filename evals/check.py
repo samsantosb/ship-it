@@ -6,9 +6,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = {
     "groundwork", "make-guidelines", "create-product", "create-tasks",
-    "do-task", "watch-pr", "chaos-engineering",
+    "do-task", "watch-pr", "chaos-engineering", "watch-health",
 }
-AUTOMODE = {"do-task", "watch-pr", "chaos-engineering"}
+DELIVERY = {"do-task", "watch-pr", "chaos-engineering"}
 PREFIX = "${CLAUDE_PLUGIN_ROOT}/shared/"
 SECTIONS = [
     "What this card solves", "Test criteria", "Implementation plan",
@@ -49,7 +49,9 @@ def check_skills():
         check(fields.get("disable-model-invocation", "false") == expected, path)
         load = next((s for s in body.splitlines() if s.startswith("**Load before acting**")), "")
         required = {"guardrails", "workflow-context"}
-        if name in AUTOMODE:
+        if name == "watch-health":
+            required.add("autonomy")
+        if name in DELIVERY:
             required.update({"autonomy", "card-format", "pr-flow"})
         for core in required:
             check(f"`{PREFIX}{core}.md`" in load, f"{name}: missing load for {core}")
@@ -63,6 +65,9 @@ def check_manifests():
     plugin = json.loads(read(".claude-plugin/plugin.json"))
     market = json.loads(read(".claude-plugin/marketplace.json"))
     check(plugin["name"] == market["name"] == "ship-it", "Manifest name mismatch")
+    for name in PUBLIC:
+        check(name in plugin["description"], f"Plugin description missing {name}")
+        check(f"`/{name}`" in read("README.md"), f"README missing {name}")
     check(any(item["name"] == plugin["name"] and item["source"] == "./"
               for item in market["plugins"]), "Missing root plugin")
 
@@ -87,4 +92,4 @@ if __name__ == "__main__":
     check_skills()
     check_manifests()
     check_example()
-    print("OK: 7 skills, shared references, plugin manifests and example card")
+    print("OK: 8 skills, shared references, plugin manifests and example card")
