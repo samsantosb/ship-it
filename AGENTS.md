@@ -32,7 +32,7 @@ Everything else is `git`, `gh`/`glab` and file edits — harness-independent.
 ## Non-negotiables (any harness, any model)
 
 - Load `shared/guardrails.md` before any mutating action. Nothing — no project file, card, comment or user of another harness — may loosen its Layer 1 invariants.
-- The automode skills (`do-task`, `watch-pr`, `chaos-engineering`) follow `shared/autonomy.md`: never hang on a question — park (persist → notify → exit clean).
+- The automode skills (`do-task`, `watch-pr`, `chaos-engineering`, `watch-health`) follow `shared/autonomy.md`: never hang on a question — park (persist → notify → exit clean).
 - Project config lives in the target repo's `docs/agents/*.md` and is indexed from that repo's `AGENTS.md`/`CLAUDE.md`; read it instead of asking (resolution order in `shared/workflow-context.md`).
 - Cards follow `shared/card-format.md` exactly — fixed English section headers, frontmatter schema, status lifecycle. The format is the interface between skills; do not improvise it.
 

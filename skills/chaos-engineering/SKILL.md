@@ -15,11 +15,11 @@ Philosophy: **an attack that SURVIVED is also a result.** The goal isn't to find
 
 ## Step 0 — Resolve the target
 
-Attack the first that exists (card-format § Chaos target): a PR diff → a local diff vs the base branch → the files named in a card's Implementation plan (working tree — the fallback both for no-git repos *and* when tier 2 yields an empty diff because the change already landed on base). Base branch = `base_branch` in `docs/agents/tracker.md`; the remote-dependent detection fallbacks fail without a remote — assume `main` and say so. Argument may be a PR (`#N`/URL), a card (`TASK-007`/path/id), or empty (use the current branch's diff vs base). There is always a target; "no PR" never blocks a run.
+Attack the first that exists (card-format § Chaos target): a PR diff → a local diff vs the base branch → the files named in a card's Implementation plan (working tree — the fallback both for no-git repos *and* when tier 2 yields an empty diff because the change already landed on base). Use the verified base per pr-flow § Branch. If no base is available use the explicit card files or park. Never substitute an unrelated branch. Argument may be a PR (`#N`/URL), a card (`TASK-007`/path/id), or empty (use the current branch's diff vs base). If no target resolves, park for a specific diff or card. Verify the checked-out revision matches the selected change before testing.
 
 Resolve roles for reading the target and placing the report (workflow-context). Read the card if one is linked — its acceptance criteria are promises, and every promise is attackable by negation.
 
-**Baseline gate**: the target's existing tests must pass **before** the chaos run — the resolved validation suite (the same commands do-task uses); in large repos, scope to the suites covering the touched files and say so in the report. A red baseline → stop: you can't tell a real finding from a broken environment (park with the failing baseline).
+**Baseline gate**: the target's existing tests must pass **before** the chaos run — the resolved validation suite (the same commands do-task uses); in large repos, scope to the suites covering the touched files and say so in the report. Missing runner, no executable baseline or unavailable safe isolation → park without a verdict. A red baseline → stop: you can't tell a real finding from a broken environment (park with the failing baseline).
 
 ## Step 1 — Map the attack surface
 
@@ -37,7 +37,7 @@ Show the plan (~15 lines): target, surface size, selected vectors as attack hypo
 
 ## Step 3 — Build the arsenal
 
-Write adversarial tests following the project's test conventions (guidelines, nearest first). Naming: `<target>.chaos.spec.ts` (unit) / `<target>.chaos.e2e-spec.ts` (E2E) — the `.spec`/`.e2e-spec` suffixes keep them out of the PR production-line count and inside the runner's discovery.
+Write adversarial tests following the project's test conventions (guidelines, nearest first). Use the detected runner's naming conventions. For example, a TypeScript project may use `<target>.chaos.spec.ts`. Verify the runner discovers and executes every intended test. Missing tests are coverage gaps, never passes.
 
 - One `describe` per vector, one `it` per attack, named by the hypothesis, not the implementation.
 - **Simulate hostility with mocks/fixtures** (MSW/nock for HTTP, fakes for cache/queue) — the test describes the hostile world, never depends on a real one.
@@ -58,26 +58,26 @@ Before sealing each finding, apply the **defense-lawyer test**: is there a readi
 
 ## Step 6 — Report and arsenal destination
 
-**Report** (always, per card-format § Chaos report placement): the full report is a local file `chaos-reports/<target>-<date>.md` (gitignored — add the entry if missing; skip when no git). The summary (~10 lines) goes to the card/PR per the resolved mode (comment in Mode A/B, appended `## Chaos Report` section in Mode C), with the AI-disclosure line; state marker `chaos: passed` (zero unfixed KILLED) or `chaos: found-bugs`.
+**Report** (always, per card-format § Chaos report placement): the full report is a local file `chaos-reports/<target>-<date>.md` (gitignored — add the entry if missing; skip when no git). The summary (~10 lines) goes to the card/PR per the resolved mode (comment in Mode A/B, appended `## Chaos Report` section in Mode C), with the AI-disclosure line; use the verdict rule in card-format § Chaos. Never mark an entirely inconclusive run as passed.
 
 **Arsenal destination** — only the curated arsenal ships:
 
-"Open PR" = a PR that hasn't merged yet (attack pre-merge). "Merged" = the change is in the base branch's history — including a Mode C card that `do-task` took straight to `done` with no PR (there was never a PR, but the code has landed → treat as merged).
+"Open PR" requires the platform state OPEN. A closed, unmerged PR needs an explicit new target before shipping tests. For test routing only, treat verified merged changes and completed local deliveries as landed. A local `done` status does not prove base ancestry.
 
 1. 🛡️ SURVIVED covering a real gap (no existing test did) → **promote** as permanent regression (ships wherever the arsenal ships for this target).
 2. 💀 KILLED on an **open PR** (pre-merge) → the test ships **unskipped** and blocks the merge on purpose — the bug found before merge should block merge; the test is the fix's acceptance test.
 3. 💀 KILLED on **already-landed code** (merged, or Mode C card already `done`) → commit with `it.skip` + `// CHAOS:` marker (can't break the base branch) and open a `[FIX]` follow-up card (never reopen the landed card — card-format § Chaos on merged cards).
 4. 🛡️ redundant (already covered) or ❓ inconclusive → **discard**. The arsenal isn't accumulation.
 
-**Where to commit**: invoker owns the PR → one commit `test(chaos): <summary>` on the PR branch (never per-push spam). Invoker ≠ owner → propose the tests via PR comment, don't push to someone else's branch. **No PR (including no-remote Mode C)** → one local `test(chaos): <summary>` commit carrying everything that ships — the skipped KILLED tests *and* the promoted SURVIVED regressions ride the same commit — plus the `[FIX]` follow-up cards for each KILLED finding.
+**Where to commit** (apply pr-flow checks first, including branch ownership, staged scope and secret check): merged PR → use a new owned test branch from the verified merged base, never recreate or push the old head. For an open PR the invoker owns → one commit `test(chaos): <summary>` on the PR branch (never per-push spam). Invoker ≠ owner → propose the tests via PR comment, don't push to someone else's branch. **No git** → list changed files and local follow-ups, no branch or commit. **Git with no PR (including no-remote Mode C)** → one local `test(chaos): <summary>` commit carrying everything that ships — the skipped KILLED tests *and* the promoted SURVIVED regressions ride the same commit — plus the `[FIX]` follow-up cards for each KILLED finding. Preview any batch of tracker writes and park for confirmation before creating it.
 
 ## Step 7 — Handoff
 
-`Status: <k> KILLED · <s> SURVIVED · <p> promoted · target <PR/card> · report <path>` + arsenal destination + resolution trace + suggested next step (fix via `/do-task` on the `[FIX]` card, or merge clean). Then stop — never fix production code itself, never open a fix PR, never keep attacking without a new invocation.
+`Status: <k> KILLED · <s> SURVIVED · <i> INCONCLUSIVE · <p> promoted · target <PR/card> · report <path>` + arsenal destination + resolution trace + suggested next step (fix via `/do-task` on the `[FIX]` card, or request human review only after a passing verdict, otherwise resolve coverage gaps). Then stop — never fix production code itself, never open a fix PR, never keep attacking without a new invocation.
 
 ## Guardrails (this skill, on top of shared/guardrails.md)
 
 - **Chaos is local.** Never a request against staging/prod/partner APIs — hostility is simulated, without exception (guardrails).
-- **Read-only on production code.** This skill writes tests, mocks, fixtures — never `src/`. Finding and fixing are separate roles by design; the one exception is the user asking for the fix in writing during this same chaos run, before the report is sealed (then fix per guidelines and rerun the attack to confirm the kill turned into a survive).
-- **Never leave a red test ownerless**: 💀 on an open PR blocks merge on purpose (that's the signal working); `it.skip` is reserved for merged-code findings or an explicit human "merge anyway" with a linked card. A red CI with no report, no owner, no plan is sabotage — never that.
+- **Production code is always read-only**, even on a written request to fix it mid-run. Limit code changes to tests, mocks and fixtures. Hand off fixes to a separate invocation of `/do-task`.
+- **Never leave a red test ownerless**: 💀 on an open PR blocks merge on purpose (that's the signal working); `it.skip` is reserved for landed findings (including verified completed local deliveries) or an explicit human "merge anyway" with a linked card. A red CI with no report, no owner, no plan is sabotage — never that.
 - **Theatrical chaos is forbidden**: no testing impossible-by-construction scenarios to pad the report; no asserting the current buggy behavior; no declaring 💀 when what broke was the mock or the clock.

@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Turns product scope into technical cards. Works against any tracker mode (`${CLAUDE_PLUGIN_ROOT}/shared/card-format.md`): tracker MCP, GitHub Issues via `gh`, or local Markdown. Respond in the conversation language (`docs/agents/language.md`; unset → the user's language).
 
-**Load before acting**: `${CLAUDE_PLUGIN_ROOT}/shared/workflow-context.md` (roles + project config), `${CLAUDE_PLUGIN_ROOT}/shared/card-format.md` (the card contract this skill produces), and `${CLAUDE_PLUGIN_ROOT}/shared/guardrails.md` (this skill mutates trackers — the loading contract applies).
+**Load before acting**: `${CLAUDE_PLUGIN_ROOT}/shared/workflow-context.md` (roles + project config), `${CLAUDE_PLUGIN_ROOT}/shared/card-format.md` (plus `${CLAUDE_PLUGIN_ROOT}/shared/pr-flow.md` § Labels before Mode B writes), and `${CLAUDE_PLUGIN_ROOT}/shared/guardrails.md` (this skill mutates trackers — the loading contract applies).
 
 ## Step 0 — Resolve context and parse the input
 
@@ -33,12 +33,14 @@ Malformed input → show the accepted shapes with one example each; never guess.
 
 **Scope too vague to split** (no acceptance criteria, contradictory goals)? Run a sparring round (`${CLAUDE_PLUGIN_ROOT}/shared/sparring.md`) to close the gaps — never ship vague cards.
 
+**Interrupted batches override the existing-children skip.** Compare the approved plan with actual children and local cards, including completed ones. Match parent, scope and split position. Verify dependencies and reuse confirmed IDs. Show completed, missing and ambiguous entries separately. Resolve uncertainty with the user and preview only the remainder. Never recreate a card just because its parent link failed.
+
 ## Step 1.5 — Redundancy scan (only when a codebase is connected)
 
 Before proposing new structures, check the concept doesn't already exist:
 
 1. Extract up to **5 semantic keywords** per parent (priority: snake_case identifiers > camelCase > entity names). Fewer than 5 surviving is fine — the cap bounds work, it's not a quota.
-2. Grep each (cap 10 matches per keyword; a keyword exceeding the cap is too generic — discard it). Keywords come **only from the parent** — never extract new keywords from grep results (no recursive expansion).
+2. Deduplicate keywords across parents and search as literals. Reuse results per scope. Stop collecting each keyword at its 11th match across files and discard it as too generic. Exclude generated output and dependencies unless explicitly in scope. Keywords come **only from the parent** — never extract new keywords from grep results (no recursive expansion).
 3. A keyword that is **central** to the parent (in its title or acceptance criteria) already implemented in production code elsewhere → ask: `Reuse existing pattern (rethink split)` / `Continue as proposed` / `Cancel`.
 4. Always list discoveries in the preview, even when no question fired.
 
@@ -55,6 +57,8 @@ Before proposing new structures, check the concept doesn't already exist:
 
 **Quality bar** (card-format): every card independently completable and verifiable on its own. A slice that can only be demoed with its sibling → merge them or re-cut.
 
+Check every proposed card against the budget after both stages, even when H1 or H2 matched first. Split oversized cards using H3 and preserve sequential blockers regardless of the winning heuristic. If no independently verifiable split fits, surface it before creation.
+
 Per card: TAG + title per card-format rules; dependencies recorded (`blocked_by` / `Blocked by:` line); never inherit assignee/cycle/due date.
 
 ## Step 3 — Write the card bodies
@@ -65,7 +69,7 @@ Each card gets the full 5-section body from card-format — that document owns t
 - **Priority**: per card-format — inherit from the parent (Mode A) or default `3`; urgency comes **only** from the product doc or the user, never inferred from a card's position in the dependency chain or its perceived centrality.
 - **With a repo**: open the relevant files before citing `file:line` (citing unread paths is forbidden). Patterns and anti-patterns come from the project's guideline files — the skill never invents them.
 - **Without a repo**: degraded mode — no file anchors, concepts only, and the explicit `No codebase connected` marker.
-- `## Observability`: resolve the project's stack per workflow-context § Observability (config → detect → ask once "dashboards, alerts, logs? which platform?" → write back to `docs/agents/observability.md`). Judge **per card** whether it needs instrumentation — new surface (endpoint, job, integration, alert) → specify what to log, what to instrument, which dashboards/alerts to touch, in the project's stack; refactor/docs → `No observability requirements — <reason>`.
+- `## Observability`: resolve the project's stack per workflow-context § Observability (config → detect → ask once "dashboards, alerts, logs? which platform?" → offer to save to `docs/agents/observability.md`). Judge **per card** whether it needs instrumentation — new surface (endpoint, job, integration, alert) → specify what to log, what to instrument, which dashboards/alerts to touch, in the project's stack; refactor/docs → `No observability requirements — <reason>`.
 
 ## Step 3.5 — Preview + confirmation (mandatory, every mode, even N = 1)
 
@@ -79,9 +83,9 @@ Cards are always **new items, children of the parent** — the parent is never c
 
 - **Mode A (tracker MCP)**: platform create with parent link; inherit team/project/milestone/labels/priority from the parent.
 - **Mode B (GitHub Issues)**: `gh issue create` per card-format Mode B — `ready-for-agent` + category label at creation, parent link, `Blocked by:` line.
-- **Mode C (Markdown)**: `TASK-NNN-slug.md` files + `INDEX.md` per card-format Mode C; ids = max existing + 1.
+- **Mode C (Markdown)**: `TASK-NNN-slug.md` files + `INDEX.md` per card-format Mode C; ids = max existing + 1. When git exists apply `${CLAUDE_PLUGIN_ROOT}/shared/pr-flow.md` through Commit. Use an owned non-base setup branch (including on unborn HEAD), commit only the approved tracker changes and report the continuation ref. Never push implicitly.
 
-Failure handling: on any create failure, **abort the remaining queue** (created cards stay; rerunning skips parents that now have children — idempotent). Rate-limited → wait per the platform's retry hint (cap 60s), retry once, then abort. Error reports sanitized per guardrails (no tokens, no personal data).
+Record each confirmed ID against the approved plan. On failure halt the queue and return the sanitized plan, completed IDs, pending links and remaining scope. For a rate limit, honor the retry hint if at most 60 seconds. Retry once only after verifying the item was never created. On uncertain outcomes reconcile before resuming via Step 1.
 
 ## Step 5 — Handoff
 
